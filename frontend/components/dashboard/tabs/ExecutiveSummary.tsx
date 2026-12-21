@@ -114,25 +114,25 @@ export default function ExecutiveSummary() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <MetricCard
           title="Total Revenue"
-          value={formatRupiah(totalRevenue, true)}
-          subtitle={`${formatNumber(totalTrx)} transaksi`}
+          value="—"
+          subtitle="transaksi"
           highlight
           icon={<span className="text-lg">💰</span>}
         />
         <MetricCard
           title="Total SPK"
-          value={formatNumber(totalSpk)}
+          value="—"
           subtitle="surat perintah kerja"
           icon={<span className="text-lg">📋</span>}
         />
         <MetricCard
           title="Rata-rata per Transaksi"
-          value={formatRupiah(avgRevenuePerTrx, true)}
+          value="—"
           icon={<span className="text-lg">📈</span>}
         />
         <MetricCard
           title="Total Klien Aktif"
-          value={formatNumber(uniqueClients)}
+          value="—"
           trend={yoy}
           subtitle="klien unik"
           icon={<span className="text-lg">🏢</span>}

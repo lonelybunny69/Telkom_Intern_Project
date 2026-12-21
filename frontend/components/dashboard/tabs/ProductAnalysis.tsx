@@ -203,7 +203,7 @@ export default function ProductAnalysis() {
               label: "Total Revenue",
               sortable: true,
               align: "right",
-              render: (r) => formatRupiah(r.totalRevenue as number, true),
+              render: () => "—",
             },
           ]}
           data={prodLabTable as any}

@@ -119,18 +119,15 @@ export default function DataExplorer() {
       {dataset === "revenue" && (
         <div className="flex gap-6 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-[#161820] px-4 py-2 text-xs text-gray-600 dark:text-gray-300">
           <span>
-            <strong>Total transaksi:</strong> {formatNumber(filteredRevenue.length)}
+            <strong>Total transaksi:</strong> —
           </span>
           <span>
             <strong>Total Revenue:</strong>{" "}
-            {formatRupiah(
-              filteredRevenue.reduce((s, r) => s + r.Nominal_Revenue, 0),
-              true
-            )}
+            —
           </span>
           <span>
             <strong>Klien unik:</strong>{" "}
-            {new Set(filteredRevenue.map((r) => r.Pelanggan_Key)).size}
+            —
           </span>
         </div>
       )}

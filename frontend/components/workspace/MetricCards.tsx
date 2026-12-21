@@ -17,10 +17,10 @@ const formatIDR = (value: number) => {
 export default function MetricCards({ summary, isLoading, theme }: MetricCardsProps) {
   const styles = workspaceThemeClasses[theme];
   const metrics = [
-    { label: "Total Revenue", value: summary ? formatIDR(summary.total_revenue) : "—", Icon: DollarSign, color: "text-(--workspace-revenue)", wash: "bg-(--workspace-revenue-wash)" },
-    { label: "Potongan PPh 23", value: summary ? formatIDR(summary.total_lost) : "—", Icon: TrendingDown, color: "text-(--workspace-loss)", wash: "bg-(--workspace-loss-wash)" },
-    { label: "Lost Ratio", value: summary ? `${summary.lost_ratio_percent}%` : "—", Icon: Percent, color: "text-(--workspace-loss)", wash: "bg-(--workspace-loss-wash)" },
-    { label: "Total Transaksi", value: summary ? `${summary.total_transactions.toLocaleString("id-ID")} Trx` : "—", Icon: FileText, color: "text-(--workspace-foreground)", wash: "bg-(--workspace-chip)" },
+    { label: "Total Revenue", value: "—", Icon: DollarSign, color: "text-(--workspace-revenue)", wash: "bg-(--workspace-revenue-wash)" },
+    { label: "Potongan PPh 23", value: "—", Icon: TrendingDown, color: "text-(--workspace-loss)", wash: "bg-(--workspace-loss-wash)" },
+    { label: "Lost Ratio", value: "—", Icon: Percent, color: "text-(--workspace-loss)", wash: "bg-(--workspace-loss-wash)" },
+    { label: "Total Transaksi", value: "—", Icon: FileText, color: "text-(--workspace-foreground)", wash: "bg-(--workspace-chip)" },
   ];
   return <section aria-label="Ringkasan pendapatan" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
     {metrics.map(({ label, value, Icon, color, wash }) => <article key={label} className={`rounded-2xl border p-5 transition duration-200 hover:-translate-y-0.5 ${styles.card}`}>
