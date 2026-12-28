@@ -3,7 +3,7 @@
 import { useDashboard } from "../../lib/dashboard-context";
 import type { DashboardFilters } from "../../lib/data-utils";
 
-const LAB_OPTIONS = ["Kabel", "Kalibrasi", "Transmisi", "Energy", "Device", "IPR", "FBA", "Lainnya"];
+const LAB_OPTIONS = ["Kabel", "Kalibrasi", "Transmisi", "Energy", "Device", "FBA", "Lainnya"];
 const TEST_TYPE_OPTIONS = ["QA", "TA", "VT", "KAL", "STEL"];
 const CLIENT_TYPE_OPTIONS = ["Semua", "Eksternal", "Internal"];
 

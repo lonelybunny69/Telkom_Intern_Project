@@ -9,7 +9,6 @@ const DEFAULT_LAB_OPTIONS = [
   "Transmisi",
   "Energy",
   "Device",
-  "IPR",
   "FBA",
   "Lainnya",
 ];

@@ -108,8 +108,41 @@ export default function ExecutiveSummary() {
     [filteredRevenue, filteredSpk]
   );
 
+  // Estimasi IPR/OCS 2025
+  const iprOcs2025 = useMemo(() => {
+    const rows = filteredRevenue.filter(
+      (r) =>
+        r.Tahun === 2025 &&
+        (String(r.Laboratorium).toUpperCase() === "IPR" ||
+          String(r.Laboratorium).toUpperCase() === "OCS" ||
+          String(r.Status_Mapping).toLowerCase().includes("konfirmasi"))
+    );
+    return {
+      count: rows.length,
+      total: rows.reduce((s, r) => s + r.Nominal_Revenue, 0),
+    };
+  }, [filteredRevenue]);
+
   return (
     <div className="space-y-5">
+      {iprOcs2025.count > 0 && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+          <span className="mt-0.5 text-sm leading-none" aria-hidden="true">
+            ℹ️
+          </span>
+          <p className="leading-relaxed">
+            <strong>Catatan estimasi 2025:</strong> Angka{" "}
+            <strong>Transmisi 2025</strong> mencakup{" "}
+            <strong>{formatNumber(iprOcs2025.count)} transaksi</strong> berkode{" "}
+            <code>IPR</code>/<code>OCS</code> senilai{" "}
+            <strong>{formatRupiah(iprOcs2025.total)}</strong> yang dipetakan
+            melalui aturan bisnis (akurasi{" "}
+            <strong>88,8%</strong>, berbobot nilai <strong>92,7%</strong>).
+            Detail evaluasi tersedia di tab <strong>Data Explorer</strong>.
+          </p>
+        </div>
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <MetricCard
