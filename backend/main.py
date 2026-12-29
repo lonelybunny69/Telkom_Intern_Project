@@ -14,7 +14,16 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 try:
-    from .database import PROJECT_ROOT, TRANSACTION_COLUMNS, DuplicateWorkbookError, database_session, init_db, insert_transactions, replace_transactions
+    from .database import (
+        PROJECT_ROOT,
+        TRANSACTION_COLUMNS,
+        DuplicateWorkbookError,
+        database_session,
+        init_db,
+        insert_transactions,
+        replace_transactions,
+        seed_v2_from_csvs,
+    )
     from .data_pipeline import (
         derive_transaction_fields,
         file_sha256,
@@ -22,7 +31,16 @@ try:
         rows_from_workbook,
     )
 except ImportError:  # Supports `python main.py` from inside backend/.
-    from database import PROJECT_ROOT, TRANSACTION_COLUMNS, DuplicateWorkbookError, database_session, init_db, insert_transactions, replace_transactions
+    from database import (
+        PROJECT_ROOT,
+        TRANSACTION_COLUMNS,
+        DuplicateWorkbookError,
+        database_session,
+        init_db,
+        insert_transactions,
+        replace_transactions,
+        seed_v2_from_csvs,
+    )
     from data_pipeline import (
         derive_transaction_fields,
         file_sha256,
@@ -97,6 +115,9 @@ CORE_WORKBOOK = Path(__file__).resolve().parent / "DataBase_tetehaworkspace.xlsx
 @app.on_event("startup")
 def startup_database() -> None:
     init_db()
+    seeded = seed_v2_from_csvs()
+    if any(seeded.values()):
+        logger.info("Seeded v2 SQLite tables from CSV: %s", seeded)
     with database_session() as connection:
         has_id_transaksi = bool(
             connection.execute(
@@ -209,7 +230,57 @@ def root(request: Request) -> Any:
 def health() -> dict[str, Any]:
     with database_session() as connection:
         count = connection.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
-    return {"status": "ok", "transaction_count": count}
+        rev_master_count = connection.execute("SELECT COUNT(*) FROM revenue_master").fetchone()[0]
+        spk_count = connection.execute("SELECT COUNT(*) FROM spk_records").fetchone()[0]
+        exp_count = connection.execute("SELECT COUNT(*) FROM lab_experiments").fetchone()[0]
+    return {
+        "status": "ok",
+        "transaction_count": count,
+        "revenue_master_count": rev_master_count,
+        "spk_count": spk_count,
+        "lab_experiments_count": exp_count,
+    }
+
+
+@app.get("/api/v2/revenue")
+def get_v2_revenue(
+    tahun: int | None = Query(default=None, ge=2000, le=2200),
+) -> list[dict[str, Any]]:
+    with database_session() as connection:
+        if tahun is not None:
+            rows = connection.execute(
+                "SELECT * FROM revenue_master WHERE Tahun = ? ORDER BY Tanggal, ID_Transaksi",
+                (tahun,),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT * FROM revenue_master ORDER BY Tahun, Tanggal, ID_Transaksi"
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.get("/api/v2/spk")
+def get_v2_spk(
+    tahun: int | None = Query(default=None, ge=2000, le=2200),
+) -> list[dict[str, Any]]:
+    with database_session() as connection:
+        if tahun is not None:
+            rows = connection.execute(
+                "SELECT * FROM spk_records WHERE Tahun = ? ORDER BY Tanggal_SPK, ID_SPK",
+                (tahun,),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT * FROM spk_records ORDER BY Tahun, Tanggal_SPK, ID_SPK"
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.get("/api/v2/lab-experiments")
+def get_v2_lab_experiments() -> list[dict[str, Any]]:
+    with database_session() as connection:
+        rows = connection.execute("SELECT * FROM lab_experiments").fetchall()
+    return [dict(row) for row in rows]
 
 
 @app.post("/api/upload")

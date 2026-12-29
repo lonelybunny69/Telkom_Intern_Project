@@ -1,33 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Papa from "papaparse";
 import DataTable from "../../ui/DataTable";
 import ExportButton, { exportToCsv, exportToExcel } from "../../ui/ExportButton";
 import { useDashboard } from "../../../lib/dashboard-context";
 import { formatRupiah, formatNumber } from "../../../lib/data-utils";
-import type { SpkRow, RevenueRow } from "../../../lib/data-loader";
+import {
+  loadLabExperiments,
+  type SpkRow,
+  type RevenueRow,
+  type LabExperimentRow,
+} from "../../../lib/data-loader";
 
 type DatasetKey = "revenue" | "spk";
-
-interface ExperimentRow {
-  Model: string;
-  CV_akurasi: number | null;
-  CV_F1makro: number | null;
-  Temporal_akurasi: number | null;
-  Temporal_F1makro: number | null;
-  IPR_OCS_akurasi: number | null;
-  CI_lo: number | null;
-  CI_hi: number | null;
-  IPR_OCS_berbobot_nilai: number | null;
-  pred_Transmisi_pct: number | null;
-}
-
-function toNum(v: string | undefined): number | null {
-  if (v === undefined || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
 
 function fmtPct(v: number | null): string {
   if (v === null) return "—";
@@ -37,34 +22,17 @@ function fmtPct(v: number | null): string {
 export default function DataExplorer() {
   const { filteredRevenue, filteredSpk } = useDashboard();
   const [dataset, setDataset] = useState<DatasetKey>("revenue");
-  const [experiments, setExperiments] = useState<ExperimentRow[]>([]);
+  const [experiments, setExperiments] = useState<LabExperimentRow[]>([]);
 
   useEffect(() => {
     let active = true;
-    Papa.parse<Record<string, string>>(
-      "/data/hasil_eksperimen_klasifikasi_lab.csv",
-      {
-        download: true,
-        header: true,
-        skipEmptyLines: true,
-        complete(results) {
-          if (!active) return;
-          const rows: ExperimentRow[] = results.data.map((raw) => ({
-            Model: raw.Model ?? "",
-            CV_akurasi: toNum(raw.CV_akurasi),
-            CV_F1makro: toNum(raw.CV_F1makro),
-            Temporal_akurasi: toNum(raw.Temporal_akurasi),
-            Temporal_F1makro: toNum(raw.Temporal_F1makro),
-            IPR_OCS_akurasi: toNum(raw.IPR_OCS_akurasi),
-            CI_lo: toNum(raw.CI_lo),
-            CI_hi: toNum(raw.CI_hi),
-            IPR_OCS_berbobot_nilai: toNum(raw.IPR_OCS_berbobot_nilai),
-            pred_Transmisi_pct: toNum(raw.pred_Transmisi_pct),
-          }));
-          setExperiments(rows);
-        },
-      }
-    );
+    loadLabExperiments()
+      .then((rows) => {
+        if (active) setExperiments(rows);
+      })
+      .catch(() => {
+        // Keep panel hidden if unavailable
+      });
     return () => {
       active = false;
     };

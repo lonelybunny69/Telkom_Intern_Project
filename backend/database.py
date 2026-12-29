@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -88,6 +89,147 @@ CREATE TABLE IF NOT EXISTS imported_workbooks (
 )
 """
 
+REVENUE_MASTER_COLUMNS = (
+    "ID_Transaksi",
+    "Tahun",
+    "Bulan",
+    "Tanggal",
+    "Perusahaan",
+    "Pelanggan_Key",
+    "Jenis_Transaksi",
+    "Kategori_Utama",
+    "Pengujian_STEL",
+    "Kategori_Uji",
+    "Laboratorium",
+    "Domain_Lab",
+    "Unit_Org",
+    "Keterangan",
+    "Nominal_Revenue",
+    "PPN_Tercatat",
+    "Jumlah_Sumber",
+    "PPH23_BiayaTransfer_Sumber",
+    "Status_Mapping",
+    "Dugaan_Duplikat",
+    "Sumber_File",
+    "Sumber_Sheet",
+    "Sumber_Baris",
+)
+
+REVENUE_MASTER_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS revenue_master (
+    ID_Transaksi TEXT PRIMARY KEY,
+    Tahun INTEGER NOT NULL,
+    Bulan TEXT NOT NULL DEFAULT '',
+    Tanggal TEXT NOT NULL DEFAULT '',
+    Perusahaan TEXT NOT NULL DEFAULT '',
+    Pelanggan_Key TEXT NOT NULL DEFAULT '',
+    Jenis_Transaksi TEXT NOT NULL DEFAULT '',
+    Kategori_Utama TEXT NOT NULL DEFAULT '',
+    Pengujian_STEL TEXT NOT NULL DEFAULT '',
+    Kategori_Uji TEXT NOT NULL DEFAULT '',
+    Laboratorium TEXT NOT NULL DEFAULT '',
+    Domain_Lab TEXT NOT NULL DEFAULT '',
+    Unit_Org TEXT NOT NULL DEFAULT '',
+    Keterangan TEXT NOT NULL DEFAULT '',
+    Nominal_Revenue REAL NOT NULL DEFAULT 0.0,
+    PPN_Tercatat REAL NOT NULL DEFAULT 0.0,
+    Jumlah_Sumber REAL NOT NULL DEFAULT 0.0,
+    PPH23_BiayaTransfer_Sumber REAL NOT NULL DEFAULT 0.0,
+    Status_Mapping TEXT NOT NULL DEFAULT '',
+    Dugaan_Duplikat TEXT NOT NULL DEFAULT '',
+    Sumber_File TEXT NOT NULL DEFAULT '',
+    Sumber_Sheet TEXT NOT NULL DEFAULT '',
+    Sumber_Baris INTEGER NOT NULL DEFAULT 0
+)
+"""
+
+SPK_COLUMNS = (
+    "ID_SPK",
+    "Tahun",
+    "Bulan",
+    "Triwulan",
+    "Tanggal_SPK",
+    "Nomor_SPK",
+    "Nomor_SPB",
+    "Jenis_Pengujian",
+    "Lab",
+    "Lab_Asli",
+    "Lab_Menurut_Nomor_SPK",
+    "Perusahaan",
+    "Pelanggan_Key",
+    "Sumber_SPK",
+    "Biaya_SPK",
+    "Jumlah_SPK",
+    "Granularitas",
+    "Status_Mapping",
+    "Catatan_Kualitas",
+    "Sumber_File",
+    "Sumber_Sheet",
+    "Sumber_Baris",
+)
+
+SPK_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS spk_records (
+    ID_SPK TEXT PRIMARY KEY,
+    Tahun INTEGER NOT NULL,
+    Bulan TEXT NOT NULL DEFAULT '',
+    Triwulan TEXT NOT NULL DEFAULT '',
+    Tanggal_SPK TEXT NOT NULL DEFAULT '',
+    Nomor_SPK TEXT NOT NULL DEFAULT '',
+    Nomor_SPB TEXT NOT NULL DEFAULT '',
+    Jenis_Pengujian TEXT NOT NULL DEFAULT '',
+    Lab TEXT NOT NULL DEFAULT '',
+    Lab_Asli TEXT NOT NULL DEFAULT '',
+    Lab_Menurut_Nomor_SPK TEXT NOT NULL DEFAULT '',
+    Perusahaan TEXT NOT NULL DEFAULT '',
+    Pelanggan_Key TEXT NOT NULL DEFAULT '',
+    Sumber_SPK TEXT NOT NULL DEFAULT '',
+    Biaya_SPK REAL NOT NULL DEFAULT 0.0,
+    Jumlah_SPK INTEGER NOT NULL DEFAULT 0,
+    Granularitas TEXT NOT NULL DEFAULT '',
+    Status_Mapping TEXT NOT NULL DEFAULT '',
+    Catatan_Kualitas TEXT NOT NULL DEFAULT '',
+    Sumber_File TEXT NOT NULL DEFAULT '',
+    Sumber_Sheet TEXT NOT NULL DEFAULT '',
+    Sumber_Baris INTEGER NOT NULL DEFAULT 0
+)
+"""
+
+LAB_EXPERIMENT_COLUMNS = (
+    "Model",
+    "CV_akurasi",
+    "CV_F1makro",
+    "Temporal_akurasi",
+    "Temporal_F1makro",
+    "IPR_OCS_akurasi",
+    "CI_lo",
+    "CI_hi",
+    "IPR_OCS_berbobot_nilai",
+    "pred_Transmisi_pct",
+)
+
+LAB_EXPERIMENTS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS lab_experiments (
+    Model TEXT PRIMARY KEY,
+    CV_akurasi REAL,
+    CV_F1makro REAL,
+    Temporal_akurasi REAL,
+    Temporal_F1makro REAL,
+    IPR_OCS_akurasi REAL,
+    CI_lo REAL,
+    CI_hi REAL,
+    IPR_OCS_berbobot_nilai REAL,
+    pred_Transmisi_pct REAL
+)
+"""
+
+V2_INDEX_STATEMENTS = (
+    "CREATE INDEX IF NOT EXISTS idx_rev_master_tahun ON revenue_master(Tahun)",
+    "CREATE INDEX IF NOT EXISTS idx_rev_master_lab ON revenue_master(Domain_Lab)",
+    "CREATE INDEX IF NOT EXISTS idx_spk_tahun ON spk_records(Tahun)",
+    "CREATE INDEX IF NOT EXISTS idx_spk_lab ON spk_records(Lab)",
+)
+
 
 def get_connection() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -129,9 +271,137 @@ def init_db() -> None:
 
         connection.execute(TRANSACTIONS_TABLE_SQL)
         connection.execute(IMPORTS_TABLE_SQL)
+        connection.execute(REVENUE_MASTER_TABLE_SQL)
+        connection.execute(SPK_TABLE_SQL)
+        connection.execute(LAB_EXPERIMENTS_TABLE_SQL)
         for statement in INDEX_STATEMENTS:
             connection.execute(statement)
-        connection.execute("PRAGMA user_version = 1")
+        for statement in V2_INDEX_STATEMENTS:
+            connection.execute(statement)
+        connection.execute("PRAGMA user_version = 2")
+
+
+def _find_csv(filename: str) -> Path | None:
+    candidates = (
+        PROJECT_ROOT / "frontend" / "public" / "data" / filename,
+        PROJECT_ROOT / "backend" / "upload" / filename,
+        PROJECT_ROOT / "uploads" / filename,
+    )
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
+
+
+def _parse_float(value: str | None) -> float:
+    if value is None or value.strip() == "":
+        return 0.0
+    return float(value.replace(",", "").strip())
+
+
+def _parse_optional_float(value: str | None) -> float | None:
+    if value is None or value.strip() == "":
+        return None
+    return float(value.replace(",", "").strip())
+
+
+def _parse_int(value: str | None) -> int:
+    if value is None or value.strip() == "":
+        return 0
+    return int(round(float(value.replace(",", "").strip())))
+
+
+def seed_v2_from_csvs() -> dict[str, int]:
+    """Seed revenue_master, spk_records, and lab_experiments tables if empty."""
+    inserted = {"revenue_master": 0, "spk_records": 0, "lab_experiments": 0}
+    with database_session() as connection:
+        rev_count = connection.execute("SELECT COUNT(*) FROM revenue_master").fetchone()[0]
+        if rev_count == 0:
+            rev_path = _find_csv("master_revenue_2020_2025.csv")
+            if rev_path:
+                numeric_floats = {
+                    "Nominal_Revenue",
+                    "PPN_Tercatat",
+                    "Jumlah_Sumber",
+                    "PPH23_BiayaTransfer_Sumber",
+                }
+                numeric_ints = {"Tahun", "Sumber_Baris"}
+                rows: list[tuple[object, ...]] = []
+                with rev_path.open("r", encoding="utf-8-sig", newline="") as f:
+                    for raw in csv.DictReader(f):
+                        if not raw.get("ID_Transaksi"):
+                            continue
+                        row = []
+                        for col in REVENUE_MASTER_COLUMNS:
+                            val = raw.get(col)
+                            if col in numeric_floats:
+                                row.append(_parse_float(val))
+                            elif col in numeric_ints:
+                                row.append(_parse_int(val))
+                            else:
+                                row.append("" if val is None else val)
+                        rows.append(tuple(row))
+                if rows:
+                    cols_sql = ", ".join(f'"{c}"' for c in REVENUE_MASTER_COLUMNS)
+                    ph_sql = ", ".join("?" for _ in REVENUE_MASTER_COLUMNS)
+                    connection.executemany(
+                        f"INSERT OR REPLACE INTO revenue_master ({cols_sql}) VALUES ({ph_sql})",
+                        rows,
+                    )
+                    inserted["revenue_master"] = len(rows)
+
+        spk_count = connection.execute("SELECT COUNT(*) FROM spk_records").fetchone()[0]
+        if spk_count == 0:
+            spk_path = _find_csv("spk_master_2020_2025.csv")
+            if spk_path:
+                numeric_floats = {"Biaya_SPK"}
+                numeric_ints = {"Tahun", "Jumlah_SPK", "Sumber_Baris"}
+                rows = []
+                with spk_path.open("r", encoding="utf-8-sig", newline="") as f:
+                    for raw in csv.DictReader(f):
+                        if not raw.get("ID_SPK"):
+                            continue
+                        row = []
+                        for col in SPK_COLUMNS:
+                            val = raw.get(col)
+                            if col in numeric_floats:
+                                row.append(_parse_float(val))
+                            elif col in numeric_ints:
+                                row.append(_parse_int(val))
+                            else:
+                                row.append("" if val is None else val)
+                        rows.append(tuple(row))
+                if rows:
+                    cols_sql = ", ".join(f'"{c}"' for c in SPK_COLUMNS)
+                    ph_sql = ", ".join("?" for _ in SPK_COLUMNS)
+                    connection.executemany(
+                        f"INSERT OR REPLACE INTO spk_records ({cols_sql}) VALUES ({ph_sql})",
+                        rows,
+                    )
+                    inserted["spk_records"] = len(rows)
+
+        exp_count = connection.execute("SELECT COUNT(*) FROM lab_experiments").fetchone()[0]
+        if exp_count == 0:
+            exp_path = _find_csv("hasil_eksperimen_klasifikasi_lab.csv")
+            if exp_path:
+                rows = []
+                with exp_path.open("r", encoding="utf-8-sig", newline="") as f:
+                    for raw in csv.DictReader(f):
+                        if not raw.get("Model"):
+                            continue
+                        row = [raw.get("Model", "")]
+                        for col in LAB_EXPERIMENT_COLUMNS[1:]:
+                            row.append(_parse_optional_float(raw.get(col)))
+                        rows.append(tuple(row))
+                if rows:
+                    cols_sql = ", ".join(f'"{c}"' for c in LAB_EXPERIMENT_COLUMNS)
+                    ph_sql = ", ".join("?" for _ in LAB_EXPERIMENT_COLUMNS)
+                    connection.executemany(
+                        f"INSERT OR REPLACE INTO lab_experiments ({cols_sql}) VALUES ({ph_sql})",
+                        rows,
+                    )
+                    inserted["lab_experiments"] = len(rows)
+    return inserted
 
 
 def backup_database() -> Path | None:
